@@ -22,3 +22,5 @@ if [ -f ~/.aliases_cisco ]
 then
         source ~/.aliases_cisco
 fi
+
+# Right PAT ?
