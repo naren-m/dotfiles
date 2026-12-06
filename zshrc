@@ -2,6 +2,13 @@
 # Path to your oh-my-zsh installation.
 export ZSH=~/.oh-my-zsh
 
+# Keep accidental parent env from disabling prompt/tool colors.
+unset NO_COLOR
+
+# Perl on this host warns on inherited C.UTF-8; use generated locale.
+unset LC_ALL LC_CTYPE
+export LANG=en_US.UTF-8
+
 # Set name of the theme to load.
 # Look in ~/.oh-my-zsh/themes/
 # Optionally, if you set this to 'random', it'll load a random theme each
@@ -71,7 +78,7 @@ setopt EXTENDED_HISTORY
 # Add wisely, as too many plugins slow down shell startup.
 
 # zsh-autosuggestions not working on centos 6.0
-plugins=(git zsh-syntax-highlighting tmux fzf-tab)
+plugins=(git zsh-syntax-highlighting zsh-autosuggestions tmux fzf-tab kubectl )
 
 # User configuration
 
@@ -80,7 +87,11 @@ plugins=(git zsh-syntax-highlighting tmux fzf-tab)
 
 source $ZSH/oh-my-zsh.sh
 
-autoload -U compinit && compinit
+# NOTE: oh-my-zsh already runs `compinit` against
+# ~/.zcompdump-${SHORT_HOST}-${ZSH_VERSION}. Calling `compinit` again here
+# (without -d) makes it read the default ~/.zcompdump, which can drift out
+# of sync and causes `compinit:482: bad math expression` on every shell
+# start when the dump's header line is missing/corrupt.
 
 # ssh
 # export SSH_KEY_PATH="~/.ssh/dsa_id"
@@ -113,22 +124,36 @@ fi
 
 [ -f ~/.fzf.zsh ] && source ~/.fzf.zsh
 
+# Set up Homebrew/Linuxbrew environment (must be before aliases that depend on brew-installed tools)
+# Prefix differs per platform: /opt/homebrew (Apple Silicon), /usr/local
+# (Intel mac), /home/linuxbrew/.linuxbrew (stock Linuxbrew), and the custom
+# /data/hdd prefix on the work box. Take the first one that exists so a single
+# zshrc stays correct on all of them instead of erroring on every shell start.
+for __brew in /opt/homebrew/bin/brew /usr/local/bin/brew \
+              /home/linuxbrew/.linuxbrew/bin/brew \
+              /data/hdd/linuxbrew/.linuxbrew/bin/brew; do
+    if [ -x "$__brew" ]; then
+        eval "$("$__brew" shellenv)"
+        break
+    fi
+done
+unset __brew
+
 source ~/.aliases
 
-# History search functions. ~/.aliases defines `h` as an alias.
+# History search functions. ~/.aliases defines `h` as an alias, which would
+# shadow a function defined earlier, so redefine after sourcing it.
 unalias h 2>/dev/null
 h() { if [ -z "$1"  ]; then history; else history | grep "$@"; fi  }
 hg() { history | fzf  }
 
-alias python=$(which python3)
+# Removed `alias python=$(which python3)` so an activated venv's
+# `python` binary takes precedence on PATH instead of being shadowed.
 # Set python virtual env
 #
 # export VIRTUALENVWRAPPER_PYTHON=$(which python3)
 # . /usr/local/bin/virtualenvwrapper.sh
 
-
-# To customize prompt, run `p10k configure` or edit ~/.p10k.zsh.
-[[ ! -f ~/.p10k.zsh ]] || source ~/.p10k.zsh
 
 fixZsh() {
 	for f in $(compaudit)
@@ -141,6 +166,27 @@ fixZsh() {
 
 # Platform-specific aliases are now handled via conditional loading in ~/.aliases
 
+# Added by LM Studio CLI (lms)
+export PATH="$PATH:/Users/narenmudivarthy/.lmstudio/bin"
+# End of LM Studio CLI section
+
+# Added by Antigravity
+export PATH="/Users/narenmudivarthy/.antigravity/antigravity/bin:$PATH"
+export OLLAMA_HOST=0.0.0.0:11434
+
+# bun completions
+[ -s "/Users/narenmudivarthy/.bun/_bun" ] && source "/Users/narenmudivarthy/.bun/_bun"
+
+# bun
+export BUN_INSTALL="$HOME/.bun"
+export PATH="$BUN_INSTALL/bin:$PATH"
+
+# Cursor Agent CLI
+export PATH="$HOME/.local/bin:$PATH"
+
+# headroom proxy + token-saving wrappers (codex/cursor agent)
+[ -f ~/.token_savers ] && source ~/.token_savers
+
 # Added by Windsurf
 export PATH="/Users/nmudivar/.codeium/windsurf/bin:$PATH"
 export PATH="/opt/homebrew/opt/openjdk@11/bin:$PATH"
@@ -148,4 +194,4 @@ export PATH="/opt/homebrew/opt/util-linux/bin:$PATH"
 export PATH="/opt/homebrew/opt/util-linux/sbin:$PATH"
 export PATH="$PATH:/Users/nmudivar/Projects/work/llm/bin"
 
-. "$HOME/.local/bin/env"
+[ -f "$HOME/.local/bin/env" ] && . "$HOME/.local/bin/env"

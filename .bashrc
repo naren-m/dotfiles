@@ -13,4 +13,8 @@ fi
 export PATH="/Users/narenmudivarthy/.rd/bin:$PATH"
 ### MANAGED BY RANCHER DESKTOP END (DO NOT EDIT)
 
-. "$HOME/.local/bin/env"
+# Added by LM Studio CLI (lms)
+export PATH="$PATH:/Users/narenmudivarthy/.lmstudio/bin"
+# End of LM Studio CLI section
+
+[ -f "$HOME/.local/bin/env" ] && . "$HOME/.local/bin/env"

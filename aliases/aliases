@@ -12,7 +12,8 @@
     export VISUAL=vim
 
 # Vim file opening aliases
-    alias vimopen="$HOME/dotfiles/scripts/open-with-vim.sh"
+# TODO: Re-enable when scripts/open-with-vim.sh is added to the repo
+#   alias vimopen="$HOME/dotfiles/scripts/open-with-vim.sh"
 
 #   Google project aliases
 #   ------------------------------------------------------------
@@ -92,13 +93,13 @@
     alias image_rename='python /Users/$USER/GDrive/python_code/personal/sys_utils/image_rename.py'
 
 # Utils for ssh to servers
-    alias raspi='ssh pi@raspberrypi.local' # password for user:pi is raspberry
+    alias raspi='ssh pi@raspberrypi.local'
     narenuday () {  ssh narenuday@narenuday-pc.local; }
 
-     ckh ()    # ckh: Clear Know Hosts, delete entry from ssh known hosts
+     ckh ()    # ckh: Clear Known Hosts, delete entry from ssh known hosts
      {
-         sed -e "$1d" /users/$USER/.ssh/known_hosts > /dev/null
-         sed -i.bak -e "$1d" /users/$USER/.ssh/known_hosts > /dev/null
+         sed -e "$1d" "$HOME/.ssh/known_hosts" > /dev/null
+         sed -i.bak -e "$1d" "$HOME/.ssh/known_hosts" > /dev/null
       }
 
 #   lr:  Full Recursive Directory Listing
@@ -236,15 +237,10 @@
         source ~/.aliases_work
     fi
 
-    if [ -f ~/.aliases_cisco ]
+    if [ -f ~/.aliases_kubectl ]
     then
-        source ~/.aliases_cisco
+        source ~/.aliases_kubectl
     fi
-
-    # if [ -f ~/.aliases_kubectl ]
-    # then
-        # source ~/.aliases_kubectl
-    # fi
 
     if [ -f ~/.aliases_docker ]
     then
@@ -260,6 +256,8 @@
     then
         source ~/.aliases_linux
     fi
+
+    # ~/.aliases_cisco is sourced from ~/.aliases_work (not duplicated here)
 
 #   ---------------------------------------
 #   8. Note taking and todo utils
@@ -312,6 +310,11 @@
 #   10. Code view utils
 #   ---------------------------------------
     cview() { pygmentize -g "$1" }
+    # NOTE: Named `mdview` (not `md`) to avoid colliding with zsh's default
+    # `md='mkdir -p'` alias. Defining `md()` would trigger alias expansion
+    # at function-definition time and produce a parse error that silently
+    # aborts loading the rest of this file.
+    mdview() { glow -p "$1" }
 
 # FZF
 #
@@ -359,7 +362,6 @@ search_alias() {
         echo "Usage: search_alias <search_term>"
         return 1
     fi
-    
     local cheatsheet_file="$HOME/dotfiles/aliases/alias_cheatsheet.txt"
     if [[ -f "$cheatsheet_file" ]]; then
         grep -i "$1" "$cheatsheet_file"
@@ -370,3 +372,79 @@ search_alias() {
 
 alias salias='search_alias'
 alias ghv="gh repo view --web"
+
+#   ---------------------------------------
+#   12. Claude / AI utils
+#   ---------------------------------------
+# hc: Launch Claude Code routed through Headroom compression proxy.
+# Headroom starts the proxy automatically and kills it when Claude exits.
+# ~60-92% fewer tokens on large tool outputs (file searches, logs, etc.)
+# Use bare `claude` when you want no proxy overhead (e.g. quick questions).
+export HEADROOM_TELEMETRY=off
+alias hc='headroom wrap claude --dangerously-skip-permissions '
+
+# ---------------------------------------------------------------------------
+# Claude Code background-agent killer
+#   crm                  -> opens an fzf picker, kills the selected session
+#   crm <id> [<id>...]   -> passes through to `claude rm`
+#   crm <TAB>            -> fzf-tab renders the completion list via fzf
+# Data source: ~/.claude/jobs/<short-id>/state.json
+# ---------------------------------------------------------------------------
+crm() {
+    if (( $# )); then
+        command claude rm "$@"
+        return
+    fi
+
+    local jobs_dir="$HOME/.claude/jobs"
+    [[ -d $jobs_dir ]] || { echo "No Claude jobs dir at $jobs_dir"; return 1; }
+
+    local selected
+    selected=$(
+        for state_file in "$jobs_dir"/*/state.json(N); do
+            jq -r '[.daemonShort, .state, (.name // "-"),
+                    (.intent // "-" | gsub("\n";" ") | .[0:60])] | @tsv' \
+                "$state_file" 2>/dev/null
+        done \
+        | column -t -s $'\t' \
+        | fzf --height=60% --reverse \
+              --header='enter: kill   esc: cancel' \
+              --preview="jq . $jobs_dir/{1}/state.json" \
+              --preview-window=right:55%:wrap
+    )
+
+    [[ -n $selected ]] || return 0
+    local id="${selected%% *}"
+    echo "Killing session $id ..."
+    command claude rm "$id"
+}
+
+# Zsh completion -- fzf-tab will render this through fzf automatically.
+_crm() {
+    local -a ids descs
+    local state_file id state name intent
+    for state_file in ~/.claude/jobs/*/state.json(N); do
+        id=$(jq -r '.daemonShort // empty' "$state_file" 2>/dev/null)
+        [[ -n $id ]] || continue
+        state=$(jq -r '.state // "?"' "$state_file" 2>/dev/null)
+        name=$(jq -r '.name // "-"' "$state_file" 2>/dev/null)
+        intent=$(jq -r '.intent // "-" | gsub("\n";" ") | .[0:60]' "$state_file" 2>/dev/null)
+        ids+=("$id")
+        descs+=("$id  [$state]  $name  -- $intent")
+    done
+    compadd -d descs -a ids
+}
+compdef _crm crm
+
+#   ---------------------------------------
+#   13. Graphify (knowledge-graph for Cursor)
+#   ---------------------------------------
+#   Helper script lives at ~/dotfiles/bin/graphify-init (symlinked from
+#   ~/.local/bin/graphify-init). init writes the Cursor rule and git
+#   hooks only; graphify-out/ is created in-tree by `/graphify .` in
+#   Cursor.
+    alias gfy='graphify-init'                   # gfy:        wire graphify into current repo
+    alias gfy-status='graphify-init --status'   # gfy-status: show current wiring (no changes)
+    alias gfy-uninit='graphify-init --uninit'   # gfy-uninit: remove cursor rule + git hooks
+    alias gfy-update='graphify update .'        # gfy-update: refresh graph from code (no LLM)
+    alias gfy-report='less graphify-out/GRAPH_REPORT.md'  # gfy-report: read the graph summary
