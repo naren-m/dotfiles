@@ -72,10 +72,6 @@ setopt HIST_BEEP
 setopt SHARE_HISTORY
 setopt EXTENDED_HISTORY
 
-# History search functions
-h() { if [ -z "$1"  ]; then history; else history | grep "$@"; fi  }
-hg() { history | fzf  }
-
 # Which plugins would you like to load? (plugins can be found in ~/.oh-my-zsh/plugins/*)
 # Custom plugins may be added to ~/.oh-my-zsh/custom/plugins/
 # Example format: plugins=(rails git textmate ruby lighthouse)
@@ -145,6 +141,12 @@ unset __brew
 
 source ~/.aliases
 
+# History search functions. ~/.aliases defines `h` as an alias, which would
+# shadow a function defined earlier, so redefine after sourcing it.
+unalias h 2>/dev/null
+h() { if [ -z "$1"  ]; then history; else history | grep "$@"; fi  }
+hg() { history | fzf  }
+
 # Removed `alias python=$(which python3)` so an activated venv's
 # `python` binary takes precedence on PATH instead of being shadowed.
 # Set python virtual env
@@ -184,3 +186,12 @@ export PATH="$HOME/.local/bin:$PATH"
 
 # headroom proxy + token-saving wrappers (codex/cursor agent)
 [ -f ~/.token_savers ] && source ~/.token_savers
+
+# Added by Windsurf
+export PATH="/Users/nmudivar/.codeium/windsurf/bin:$PATH"
+export PATH="/opt/homebrew/opt/openjdk@11/bin:$PATH"
+export PATH="/opt/homebrew/opt/util-linux/bin:$PATH"
+export PATH="/opt/homebrew/opt/util-linux/sbin:$PATH"
+export PATH="$PATH:/Users/nmudivar/Projects/work/llm/bin"
+
+[ -f "$HOME/.local/bin/env" ] && . "$HOME/.local/bin/env"

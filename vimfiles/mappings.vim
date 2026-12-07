@@ -18,6 +18,9 @@
         nmap <silent> <leader>vs :vsplit<CR>
         nmap <silent> <leader>sc :close<CR>
 
+    " Remove trailing whitespace
+    nnoremap <leader>w :%s/\s\+$//g<CR>:nohlsearch<CR>
+
     " Nerd tree
     nnoremap <leader>n :NERDTreeFocus<CR>
     nnoremap <leader>t :NERDTreeToggle<CR>
